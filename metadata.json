@@ -1,0 +1,6 @@
+{
+  "name": "Database Nilai TKA 2026 — SMAN 2 Pasuruan",
+  "description": "Portal database resmi Daftar Kolektif Hasil Tes Kemampuan Akademik (DKHTKA) SMA Negeri 2 Pasuruan Tahun 2026 dengan sistem login multi-peran untuk Siswa, Guru, dan Admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

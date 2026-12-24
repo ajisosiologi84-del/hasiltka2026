@@ -1,0 +1,420 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi dan peran akses (siswa, guru, atau admin).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["siswa", "guru", "admin"]
+        },
+        "linkedNisn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12,
+          "pattern": "^[0-9]*$"
+        },
+        "linkedClaimKey": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Data resmi Daftar Kolektif Hasil Tes Kemampuan Akademik (DKHTKA) 2026 per peserta.",
+      "type": "object",
+      "properties": {
+        "noUrut": {
+          "type": "integer",
+          "description": "Nomor urut pada dokumen resmi DKHTKA (1-9999)."
+        },
+        "nomorPeserta": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "nisn": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 12,
+          "pattern": "^[0-9]+$"
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ttl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "bahasaIndonesia": {
+          "type": "number"
+        },
+        "bahasaIndonesiaPredikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "bahasaInggris": {
+          "type": "number"
+        },
+        "bahasaInggrisPredikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "matematika": {
+          "type": "number"
+        },
+        "matematikaPredikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "pilihan1Mapel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "pilihan1Nilai": {
+          "type": "number"
+        },
+        "pilihan1Predikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "pilihan2Mapel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "pilihan2Nilai": {
+          "type": "number"
+        },
+        "pilihan2Predikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "rataRata": {
+          "type": "number"
+        },
+        "keterangan": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "noUrut",
+        "nomorPeserta",
+        "nisn",
+        "nama",
+        "ttl",
+        "bahasaIndonesia",
+        "bahasaIndonesiaPredikat",
+        "bahasaInggris",
+        "bahasaInggrisPredikat",
+        "matematika",
+        "matematikaPredikat",
+        "pilihan1Mapel",
+        "pilihan1Nilai",
+        "pilihan1Predikat",
+        "pilihan2Mapel",
+        "pilihan2Nilai",
+        "pilihan2Predikat",
+        "rataRata",
+        "keterangan",
+        "updatedAt"
+      ]
+    },
+    "StudentClaim": {
+      "title": "StudentClaim",
+      "description": "Kunci verifikasi kombinasi NISN dan Nomor Peserta untuk akses mandiri nilai siswa.",
+      "type": "object",
+      "properties": {
+        "claimKey": {
+          "type": "string",
+          "minLength": 18,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nisn": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 12,
+          "pattern": "^[0-9]+$"
+        },
+        "nomorPeserta": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "noUrut": {
+          "type": "integer"
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ttl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "bahasaIndonesia": { "type": "number" },
+        "bahasaIndonesiaPredikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "bahasaInggris": { "type": "number" },
+        "bahasaInggrisPredikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "matematika": { "type": "number" },
+        "matematikaPredikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "pilihan1Mapel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pilihan1Nilai": { "type": "number" },
+        "pilihan1Predikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "pilihan2Mapel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pilihan2Nilai": { "type": "number" },
+        "pilihan2Predikat": {
+          "type": "string",
+          "enum": ["Istimewa", "Baik", "Memadai", "Kurang"]
+        },
+        "rataRata": { "type": "number" },
+        "keterangan": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "claimKey",
+        "nisn",
+        "nomorPeserta",
+        "noUrut",
+        "nama",
+        "ttl",
+        "bahasaIndonesia",
+        "bahasaIndonesiaPredikat",
+        "bahasaInggris",
+        "bahasaInggrisPredikat",
+        "matematika",
+        "matematikaPredikat",
+        "pilihan1Mapel",
+        "pilihan1Nilai",
+        "pilihan1Predikat",
+        "pilihan2Mapel",
+        "pilihan2Nilai",
+        "pilihan2Predikat",
+        "rataRata",
+        "keterangan",
+        "updatedAt"
+      ]
+    },
+    "TeacherAllowlist": {
+      "title": "TeacherAllowlist",
+      "description": "Daftar email Google Guru yang diizinkan oleh Admin untuk mengakses seluruh data dan analitik nilai.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mapel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "nama", "mapel", "addedBy", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Daftar UID Admin tambahan yang memiliki hak akses penuh pengelolaan database.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SchoolMeta": {
+      "title": "SchoolMeta",
+      "description": "Metadata satuan pendidikan dan statistik agregat DKHTKA 2026 (tanpa data pribadi siswa).",
+      "type": "object",
+      "properties": {
+        "npsn": { "type": "string", "minLength": 8, "maxLength": 12, "pattern": "^[0-9]+$" },
+        "namaSekolah": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "provinsi": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "kotaKabupaten": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "kepalaSekolah": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "nipKepalaSekolah": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "totalPeserta": { "type": "integer" },
+        "avgBahasaIndonesia": { "type": "number" },
+        "avgBahasaInggris": { "type": "number" },
+        "avgMatematika": { "type": "number" },
+        "avgKeseluruhan": { "type": "number" },
+        "maxRataRata": { "type": "number" },
+        "minRataRata": { "type": "number" },
+        "avgPilihanMapel": { "type": "object" },
+        "sortedTotals": { "type": "array", "description": "Daftar angka total 5 mapel terurut menurun tanpa identitas siswa untuk hitung peringkat mandiri." },
+        "printedAt": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "syncedAt": { "type": "string", "format": "date-time" },
+        "syncedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": [
+        "npsn",
+        "namaSekolah",
+        "provinsi",
+        "kotaKabupaten",
+        "kepalaSekolah",
+        "nipKepalaSekolah",
+        "totalPeserta",
+        "avgBahasaIndonesia",
+        "avgBahasaInggris",
+        "avgMatematika",
+        "avgKeseluruhan",
+        "maxRataRata",
+        "minRataRata",
+        "printedAt",
+        "syncedAt",
+        "syncedBy"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Catatan aktivitas administratif seperti sinkronisasi data, pembaruan nilai, dan pengelolaan akses guru.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["SYNC_BULK", "CREATE_STUDENT", "UPDATE_STUDENT", "DELETE_STUDENT", "ADD_TEACHER", "REMOVE_TEACHER", "UPDATE_ROLE", "UNLINK_NISN"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["action", "summary", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/user_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna & peran (PII terisolasi, hanya pemilik dan admin yang dapat membaca)."
+    },
+    "/students/{nisn}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Database lengkap 344 nilai TKA 2026 (baca penuh oleh Guru & Admin; siswa hanya dapat membaca dokumen miliknya yang tertaut)."
+    },
+    "/student_claims/{claimKey}": {
+      "schema": { "$ref": "#/entities/StudentClaim" },
+      "description": "Dokumen verifikasi satu-per-satu menggunakan pasangan NISN_NomorPeserta (tanpa izin list untuk non-admin)."
+    },
+    "/teacher_allowlist/{emailKey}": {
+      "schema": { "$ref": "#/entities/TeacherAllowlist" },
+      "description": "Daftar email Guru yang diotorisasi oleh Admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Daftar UID Admin terverifikasi."
+    },
+    "/school_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/SchoolMeta" },
+      "description": "Statistik agregat sekolah dan status sinkronisasi DKHTKA 2026."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Log aktivitas khusus Admin."
+    }
+  }
+}

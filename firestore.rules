@@ -1,0 +1,472 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Helper Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidNisn(id) {
+      return id is string && id.size() >= 8 && id.size() <= 12 && id.matches('^[0-9]+$');
+    }
+
+    function isValidEmailKey(id) {
+      return id is string && id.size() >= 5 && id.size() <= 160 && id.matches('^[a-zA-Z0-9._%+\\-@]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000;
+    }
+
+    function isValidPredikat(val) {
+      return val in ['Istimewa', 'Baik', 'Memadai', 'Kurang'];
+    }
+
+    function isValidRole(val) {
+      return val in ['siswa', 'guru', 'admin'];
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email.lower() == 'ajisosiologi84@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAllowlistedTeacher() {
+      return isVerified() && exists(/databases/$(database)/documents/teacher_allowlist/$(request.auth.token.email.lower()));
+    }
+
+    function isTeacher() {
+      return isVerified() && (
+        isAdmin() ||
+        isAllowlistedTeacher() ||
+        (
+          exists(/databases/$(database)/documents/user_profiles/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/user_profiles/$(request.auth.uid)).data.role == 'guru'
+        )
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Synchronicity with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'linkedNisn', 'linkedClaimKey', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && isValidString(data.displayName, 1, 120)
+        && isValidRole(data.role)
+        && (!('linkedNisn' in data) || (data.linkedNisn is string && data.linkedNisn.size() <= 12 && data.linkedNisn.matches('^[0-9]*$')))
+        && (!('linkedClaimKey' in data) || (data.linkedClaimKey is string && data.linkedClaimKey.size() <= 48 && data.linkedClaimKey.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'noUrut', 'nomorPeserta', 'nisn', 'nama', 'ttl',
+          'bahasaIndonesia', 'bahasaIndonesiaPredikat',
+          'bahasaInggris', 'bahasaInggrisPredikat',
+          'matematika', 'matematikaPredikat',
+          'pilihan1Mapel', 'pilihan1Nilai', 'pilihan1Predikat',
+          'pilihan2Mapel', 'pilihan2Nilai', 'pilihan2Predikat',
+          'rataRata', 'keterangan', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'noUrut', 'nomorPeserta', 'nisn', 'nama', 'ttl',
+          'bahasaIndonesia', 'bahasaIndonesiaPredikat',
+          'bahasaInggris', 'bahasaInggrisPredikat',
+          'matematika', 'matematikaPredikat',
+          'pilihan1Mapel', 'pilihan1Nilai', 'pilihan1Predikat',
+          'pilihan2Mapel', 'pilihan2Nilai', 'pilihan2Predikat',
+          'rataRata', 'keterangan', 'updatedAt'
+        ])
+        && data.noUrut is int && data.noUrut >= 1 && data.noUrut <= 9999
+        && isValidString(data.nomorPeserta, 10, 32) && data.nomorPeserta.matches('^[A-Z0-9\\-]+$')
+        && isValidNisn(data.nisn)
+        && isValidString(data.nama, 2, 120)
+        && isValidString(data.ttl, 4, 120)
+        && isValidScore(data.bahasaIndonesia)
+        && isValidPredikat(data.bahasaIndonesiaPredikat)
+        && isValidScore(data.bahasaInggris)
+        && isValidPredikat(data.bahasaInggrisPredikat)
+        && isValidScore(data.matematika)
+        && isValidPredikat(data.matematikaPredikat)
+        && isValidString(data.pilihan1Mapel, 2, 80)
+        && isValidScore(data.pilihan1Nilai)
+        && isValidPredikat(data.pilihan1Predikat)
+        && isValidString(data.pilihan2Mapel, 2, 80)
+        && isValidScore(data.pilihan2Nilai)
+        && isValidPredikat(data.pilihan2Predikat)
+        && isValidScore(data.rataRata)
+        && isValidString(data.keterangan, 0, 160)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentClaim(data) {
+      return data.keys().hasAll([
+          'claimKey', 'nisn', 'nomorPeserta', 'noUrut', 'nama', 'ttl',
+          'bahasaIndonesia', 'bahasaIndonesiaPredikat',
+          'bahasaInggris', 'bahasaInggrisPredikat',
+          'matematika', 'matematikaPredikat',
+          'pilihan1Mapel', 'pilihan1Nilai', 'pilihan1Predikat',
+          'pilihan2Mapel', 'pilihan2Nilai', 'pilihan2Predikat',
+          'rataRata', 'keterangan', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'claimKey', 'nisn', 'nomorPeserta', 'noUrut', 'nama', 'ttl',
+          'bahasaIndonesia', 'bahasaIndonesiaPredikat',
+          'bahasaInggris', 'bahasaInggrisPredikat',
+          'matematika', 'matematikaPredikat',
+          'pilihan1Mapel', 'pilihan1Nilai', 'pilihan1Predikat',
+          'pilihan2Mapel', 'pilihan2Nilai', 'pilihan2Predikat',
+          'rataRata', 'keterangan', 'updatedAt'
+        ])
+        && isValidString(data.claimKey, 18, 48) && data.claimKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidNisn(data.nisn)
+        && isValidString(data.nomorPeserta, 10, 32) && data.nomorPeserta.matches('^[A-Z0-9\\-]+$')
+        && data.noUrut is int && data.noUrut >= 1 && data.noUrut <= 9999
+        && isValidString(data.nama, 2, 120)
+        && isValidString(data.ttl, 4, 120)
+        && isValidScore(data.bahasaIndonesia)
+        && isValidPredikat(data.bahasaIndonesiaPredikat)
+        && isValidScore(data.bahasaInggris)
+        && isValidPredikat(data.bahasaInggrisPredikat)
+        && isValidScore(data.matematika)
+        && isValidPredikat(data.matematikaPredikat)
+        && isValidString(data.pilihan1Mapel, 2, 80)
+        && isValidScore(data.pilihan1Nilai)
+        && isValidPredikat(data.pilihan1Predikat)
+        && isValidString(data.pilihan2Mapel, 2, 80)
+        && isValidScore(data.pilihan2Nilai)
+        && isValidPredikat(data.pilihan2Predikat)
+        && isValidScore(data.rataRata)
+        && isValidString(data.keterangan, 0, 160)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherAllowlist(data) {
+      return data.keys().hasAll(['email', 'nama', 'mapel', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['email', 'nama', 'mapel', 'addedBy', 'createdAt'])
+        && isValidEmail(data.email)
+        && isValidString(data.nama, 2, 120)
+        && isValidString(data.mapel, 0, 80)
+        && isValidId(data.addedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSchoolMeta(data) {
+      return data.keys().hasAll([
+          'npsn', 'namaSekolah', 'provinsi', 'kotaKabupaten',
+          'kepalaSekolah', 'nipKepalaSekolah', 'totalPeserta',
+          'avgBahasaIndonesia', 'avgBahasaInggris', 'avgMatematika',
+          'avgKeseluruhan', 'maxRataRata', 'minRataRata',
+          'printedAt', 'syncedAt', 'syncedBy'
+        ])
+        && data.keys().hasOnly([
+          'npsn', 'namaSekolah', 'provinsi', 'kotaKabupaten',
+          'kepalaSekolah', 'nipKepalaSekolah', 'totalPeserta',
+          'avgBahasaIndonesia', 'avgBahasaInggris', 'avgMatematika',
+          'avgKeseluruhan', 'maxRataRata', 'minRataRata', 'avgPilihanMapel',
+          'sortedTotals', 'printedAt', 'syncedAt', 'syncedBy'
+        ])
+        && isValidNisn(data.npsn)
+        && isValidString(data.namaSekolah, 3, 120)
+        && isValidString(data.provinsi, 3, 80)
+        && isValidString(data.kotaKabupaten, 3, 80)
+        && isValidString(data.kepalaSekolah, 3, 120)
+        && isValidString(data.nipKepalaSekolah, 8, 30)
+        && data.totalPeserta is int && data.totalPeserta >= 0 && data.totalPeserta <= 9999
+        && isValidScore(data.avgBahasaIndonesia)
+        && isValidScore(data.avgBahasaInggris)
+        && isValidScore(data.avgMatematika)
+        && isValidScore(data.avgKeseluruhan)
+        && isValidScore(data.maxRataRata)
+        && isValidScore(data.minRataRata)
+        && (!('avgPilihanMapel' in data) || (data.avgPilihanMapel is map && data.avgPilihanMapel.size() <= 30))
+        && (!('sortedTotals' in data) || (data.sortedTotals is list && data.sortedTotals.size() <= 1000 && (data.sortedTotals.size() == 0 || data.sortedTotals[0] is int || data.sortedTotals[0] is float)))
+        && isValidString(data.printedAt, 3, 80)
+        && data.syncedAt is timestamp
+        && isValidId(data.syncedBy);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'summary', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.keys().hasOnly(['action', 'summary', 'actorUid', 'actorEmail', 'createdAt'])
+        && data.action in [
+          'SYNC_BULK', 'CREATE_STUDENT', 'UPDATE_STUDENT', 'DELETE_STUDENT',
+          'ADD_TEACHER', 'REMOVE_TEACHER', 'UPDATE_ROLE', 'UNLINK_NISN'
+        ]
+        && isValidString(data.summary, 3, 240)
+        && isValidId(data.actorUid)
+        && isValidEmail(data.actorEmail)
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Match Blocks
+
+    // PII-Isolated User Profiles
+    match /user_profiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && request.auth.uid == uid && incoming().email.lower() == request.auth.token.email.lower() && incoming().role == 'admin') ||
+          (isAdmin()) ||
+          (
+            request.auth.uid == uid
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && !('linkedNisn' in incoming())
+            && !('linkedClaimKey' in incoming())
+            && (
+              incoming().role == 'siswa' ||
+              (incoming().role == 'guru' && isAllowlistedTeacher())
+            )
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can modify role, displayName, linkedNisn, linkedClaimKey
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'linkedNisn', 'linkedClaimKey', 'updatedAt'])
+          ) ||
+          // Tier 2a: Self update displayName
+          (
+            request.auth.uid == uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          ) ||
+          // Tier 2b: Self claim link to verified student_claims doc
+          (
+            request.auth.uid == uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['linkedNisn', 'linkedClaimKey', 'updatedAt']) &&
+            isValidNisn(incoming().linkedNisn) &&
+            isValidString(incoming().linkedClaimKey, 18, 48) &&
+            exists(/databases/$(database)/documents/student_claims/$(incoming().linkedClaimKey)) &&
+            get(/databases/$(database)/documents/student_claims/$(incoming().linkedClaimKey)).data.nisn == incoming().linkedNisn
+          ) ||
+          // Tier 2c: Allowlisted teacher auto-upgrade from siswa to guru
+          (
+            request.auth.uid == uid &&
+            existing().role == 'siswa' &&
+            incoming().role == 'guru' &&
+            isAllowlistedTeacher() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Complete Student Scores Database (344 records)
+    match /students/{nisn} {
+      allow get: if isVerified() && isValidNisn(nisn) && (
+        isTeacher() ||
+        (
+          exists(/databases/$(database)/documents/user_profiles/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/user_profiles/$(request.auth.uid)).data.linkedNisn == nisn
+        )
+      );
+      allow list: if isTeacher();
+
+      allow create: if isVerified()
+        && isValidNisn(nisn)
+        && isValidStudent(incoming())
+        && incoming().nisn == nisn
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidNisn(nisn)
+        && isValidStudent(incoming())
+        && incoming().nisn == existing().nisn
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'noUrut', 'nomorPeserta', 'nama', 'ttl',
+          'bahasaIndonesia', 'bahasaIndonesiaPredikat',
+          'bahasaInggris', 'bahasaInggrisPredikat',
+          'matematika', 'matematikaPredikat',
+          'pilihan1Mapel', 'pilihan1Nilai', 'pilihan1Predikat',
+          'pilihan2Mapel', 'pilihan2Nilai', 'pilihan2Predikat',
+          'rataRata', 'keterangan', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidNisn(nisn);
+    }
+
+    // Student Credential Lookup Claims (NISN_NomorPeserta -> single get only)
+    match /student_claims/{claimKey} {
+      allow get: if isVerified() && isValidId(claimKey);
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(claimKey)
+        && isValidStudentClaim(incoming())
+        && incoming().claimKey == claimKey
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(claimKey)
+        && isValidStudentClaim(incoming())
+        && incoming().claimKey == existing().claimKey
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nisn', 'nomorPeserta', 'noUrut', 'nama', 'ttl',
+          'bahasaIndonesia', 'bahasaIndonesiaPredikat',
+          'bahasaInggris', 'bahasaInggrisPredikat',
+          'matematika', 'matematikaPredikat',
+          'pilihan1Mapel', 'pilihan1Nilai', 'pilihan1Predikat',
+          'pilihan2Mapel', 'pilihan2Nilai', 'pilihan2Predikat',
+          'rataRata', 'keterangan', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(claimKey);
+    }
+
+    // Teacher Allowlist (Admin-managed emails)
+    match /teacher_allowlist/{emailKey} {
+      allow get: if isVerified() && isValidEmailKey(emailKey) && (
+        isAdmin() || request.auth.token.email.lower() == emailKey
+      );
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidEmailKey(emailKey)
+        && isValidTeacherAllowlist(incoming())
+        && incoming().email.lower() == emailKey
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidEmailKey(emailKey)
+        && isValidTeacherAllowlist(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'mapel']);
+
+      allow delete: if isAdmin() && isValidEmailKey(emailKey);
+    }
+
+    // Extra Admin Records
+    match /admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && isBootstrappedAdmin();
+
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // Aggregate School Metadata (no PII)
+    match /school_meta/{metaId} {
+      allow get: if isSignedIn() && isValidId(metaId);
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(metaId)
+        && isValidSchoolMeta(incoming())
+        && incoming().syncedAt == request.time
+        && incoming().syncedBy == request.auth.uid
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(metaId)
+        && isValidSchoolMeta(incoming())
+        && incoming().syncedAt == request.time
+        && incoming().syncedBy == request.auth.uid
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'npsn', 'namaSekolah', 'provinsi', 'kotaKabupaten',
+          'kepalaSekolah', 'nipKepalaSekolah', 'totalPeserta',
+          'avgBahasaIndonesia', 'avgBahasaInggris', 'avgMatematika',
+          'avgKeseluruhan', 'maxRataRata', 'minRataRata', 'avgPilihanMapel',
+          'sortedTotals', 'printedAt', 'syncedAt', 'syncedBy'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(metaId);
+    }
+
+    // Admin Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().actorEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update, delete: if false;
+    }
+  }
+}
