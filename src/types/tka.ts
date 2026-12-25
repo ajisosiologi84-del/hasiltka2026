@@ -123,6 +123,29 @@ export interface PersonalRankResult {
   isTop10: boolean;
 }
 
+export interface IstimewaRankedStudent extends StudentRecord {
+  istimewaCount: number;
+  baikCount: number;
+  istimewaMapels: string[];
+  totalNilai: number;
+  rank: number;
+}
+
+export interface SubjectTopEntry {
+  rank: number;
+  nilai: number;
+  predikat: Predikat;
+  student: StudentRecord;
+}
+
+export interface SubjectLeaderboard {
+  mapel: string;
+  kelompok: 'Wajib' | 'Pilihan';
+  pesertaCount: number;
+  rataRata: number;
+  top3: SubjectTopEntry[];
+}
+
 export interface AuditLog {
   id?: string;
   action: AuditAction;
@@ -259,6 +282,135 @@ export function computePersonalRankFromTotals(
     gapToTop10: round2(Math.max(0, top10Total - totalNilai)),
     isTop10: rank <= 10,
   };
+}
+
+export function computeIstimewaRanking(students: StudentRecord[]): IstimewaRankedStudent[] {
+  const enriched = students.map((s) => {
+    const items: Array<[string, Predikat]> = [
+      ['B. Indonesia', s.bahasaIndonesiaPredikat],
+      ['B. Inggris', s.bahasaInggrisPredikat],
+      ['Matematika', s.matematikaPredikat],
+      [s.pilihan1Mapel, s.pilihan1Predikat],
+      [s.pilihan2Mapel, s.pilihan2Predikat],
+    ];
+    const istimewaMapels = items.filter(([, p]) => p === 'Istimewa').map(([name]) => name);
+    const baikCount = items.filter(([, p]) => p === 'Baik').length;
+    return {
+      ...s,
+      istimewaCount: istimewaMapels.length,
+      baikCount,
+      istimewaMapels,
+      totalNilai: computeTotalScore(s),
+    };
+  });
+
+  enriched.sort((a, b) => {
+    if (b.istimewaCount !== a.istimewaCount) return b.istimewaCount - a.istimewaCount;
+    if (b.baikCount !== a.baikCount) return b.baikCount - a.baikCount;
+    if (b.totalNilai !== a.totalNilai) return b.totalNilai - a.totalNilai;
+    return a.noUrut - b.noUrut;
+  });
+
+  let currentRank = 1;
+  return enriched.map((item, idx) => {
+    if (idx > 0) {
+      const prev = enriched[idx - 1];
+      if (
+        item.istimewaCount < prev.istimewaCount ||
+        (item.istimewaCount === prev.istimewaCount && item.baikCount < prev.baikCount) ||
+        (item.istimewaCount === prev.istimewaCount &&
+          item.baikCount === prev.baikCount &&
+          item.totalNilai < prev.totalNilai)
+      ) {
+        currentRank = idx + 1;
+      }
+    }
+    return {
+      ...item,
+      rank: currentRank,
+    };
+  });
+}
+
+export function computeSubjectLeaderboards(students: StudentRecord[]): SubjectLeaderboard[] {
+  if (students.length === 0) return [];
+
+  const buckets = new Map<
+    string,
+    { kelompok: 'Wajib' | 'Pilihan'; entries: Array<{ student: StudentRecord; nilai: number; predikat: Predikat; total: number }> }
+  >();
+
+  const pushEntry = (
+    mapel: string,
+    kelompok: 'Wajib' | 'Pilihan',
+    student: StudentRecord,
+    nilai: number,
+    predikat: Predikat,
+    total: number
+  ) => {
+    let bucket = buckets.get(mapel);
+    if (!bucket) {
+      bucket = { kelompok, entries: [] };
+      buckets.set(mapel, bucket);
+    }
+    bucket.entries.push({ student, nilai, predikat, total });
+  };
+
+  for (const s of students) {
+    const total = computeTotalScore(s);
+    pushEntry('Bahasa Indonesia', 'Wajib', s, s.bahasaIndonesia, s.bahasaIndonesiaPredikat, total);
+    pushEntry('Bahasa Inggris', 'Wajib', s, s.bahasaInggris, s.bahasaInggrisPredikat, total);
+    pushEntry('Matematika', 'Wajib', s, s.matematika, s.matematikaPredikat, total);
+    pushEntry(s.pilihan1Mapel, 'Pilihan', s, s.pilihan1Nilai, s.pilihan1Predikat, total);
+    pushEntry(s.pilihan2Mapel, 'Pilihan', s, s.pilihan2Nilai, s.pilihan2Predikat, total);
+  }
+
+  const orderedNames = [
+    'Bahasa Indonesia',
+    'Bahasa Inggris',
+    'Matematika',
+    ...ELECTIVE_SUBJECTS.filter((name) => buckets.has(name)),
+    ...Array.from(buckets.keys()).filter(
+      (k) =>
+        k !== 'Bahasa Indonesia' &&
+        k !== 'Bahasa Inggris' &&
+        k !== 'Matematika' &&
+        !(ELECTIVE_SUBJECTS as readonly string[]).includes(k)
+    ),
+  ];
+
+  return orderedNames
+    .filter((name) => buckets.has(name))
+    .map((mapel) => {
+      const bucket = buckets.get(mapel)!;
+      const sorted = [...bucket.entries].sort((a, b) => {
+        if (b.nilai !== a.nilai) return b.nilai - a.nilai;
+        if (b.total !== a.total) return b.total - a.total;
+        return a.student.noUrut - b.student.noUrut;
+      });
+
+      const sum = sorted.reduce((acc, item) => acc + item.nilai, 0);
+      let currentRank = 1;
+      const rankedEntries: SubjectTopEntry[] = sorted.slice(0, 3).map((item, idx) => {
+        if (idx > 0 && item.nilai < sorted[idx - 1].nilai) {
+          currentRank = idx + 1;
+        }
+        return {
+          rank: currentRank,
+          nilai: item.nilai,
+          predikat: item.predikat,
+          student: item.student,
+        };
+      });
+
+      return {
+        mapel,
+        kelompok: bucket.kelompok,
+        pesertaCount: sorted.length,
+        rataRata: round2(sum / sorted.length),
+        top3: rankedEntries,
+      };
+    });
 }
 
 export function buildClaimKey(nisn: string, nomorPeserta: string): string {
